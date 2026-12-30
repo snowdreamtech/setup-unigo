@@ -254,7 +254,7 @@ describe('main.ts', () => {
         }
       )
       await run()
-      expect(core.info).toHaveBeenCalledWith('Target unigo version: 0.9.0')
+      expect(core.info).toHaveBeenCalledWith('Target unigo version: 1.0.0')
     })
 
     it('should fetch latest version if version is "latest"', async () => {
@@ -535,8 +535,8 @@ describe('main.ts', () => {
           ])
         )
         expect(exec.exec).toHaveBeenCalledWith(
-          'unzip',
-          expect.arrayContaining(['-o'])
+          'tar',
+          expect.arrayContaining(['-xf'])
         )
         expect(fs.promises.copyFile).toHaveBeenCalled()
         expect(exec.exec).not.toHaveBeenCalledWith('chmod', expect.anything())

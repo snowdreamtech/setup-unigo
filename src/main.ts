@@ -69,9 +69,7 @@ export async function run(): Promise<void> {
       cacheVersion = installVersion
     } else {
       // For release/go, resolve via GitHub API if 'latest' or empty.
-      if (!requestedVersion) {
-        installVersion = await fetchLatestVersion(false)
-      } else if (requestedVersion.toLowerCase() === 'latest') {
+      if (!requestedVersion || requestedVersion.toLowerCase() === 'latest') {
         installVersion = await fetchLatestVersion(true)
       } else {
         installVersion = requestedVersion
@@ -380,7 +378,17 @@ async function installViaRelease(version: string): Promise<boolean> {
     // Extract
     await fs.promises.mkdir(extractDir, { recursive: true })
     if (ext === '.zip') {
-      await exec.exec('unzip', ['-o', archivePath, '-d', extractDir])
+      try {
+        await exec.exec('tar', ['-xf', archivePath, '-C', extractDir])
+      } catch {
+        const escapedArchive = archivePath.replace(/'/g, "''")
+        const escapedExtractDir = extractDir.replace(/'/g, "''")
+        await exec.exec('powershell', [
+          '-NoProfile',
+          '-Command',
+          `Expand-Archive -Path '${escapedArchive}' -DestinationPath '${escapedExtractDir}' -Force`
+        ])
+      }
     } else {
       await exec.exec('tar', ['-xzf', archivePath, '-C', extractDir])
     }
