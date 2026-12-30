@@ -344,18 +344,23 @@ async function installViaPip(version: string): Promise<boolean> {
 async function installViaRelease(version: string): Promise<boolean> {
   core.startGroup(`Installing unigo@${version} via GitHub Release`)
   try {
+    const resolvedVersion =
+      version === 'latest' ? await fetchLatestVersion(true) : version
+    if (!resolvedVersion || resolvedVersion === 'latest') {
+      throw new Error(
+        'Unable to resolve a release version for GitHub Release download'
+      )
+    }
+
     const targetStr = getTarget()
     const ext = process.platform === 'win32' ? '.zip' : '.tar.gz'
-    const assetName = `unigo_${targetStr}${ext}`
+    const assetName = `unigo_${resolvedVersion}_${targetStr}${ext}`
     const githubProxy =
       core.getInput('github_proxy').trim() ||
       process.env.GITHUB_PROXY?.trim() ||
       ''
 
-    const rawUrl =
-      version === 'latest'
-        ? `https://github.com/snowdreamtech/UniGo/releases/latest/download/${assetName}`
-        : `${GITHUB_RELEASE_DOWNLOAD_BASE}/v${version}/${assetName}`
+    const rawUrl = `${GITHUB_RELEASE_DOWNLOAD_BASE}/v${resolvedVersion}/${assetName}`
     const downloadUrl = githubProxy
       ? `${githubProxy.replace(/\/$/, '')}/${rawUrl}`
       : rawUrl
@@ -698,7 +703,7 @@ export async function processCacheKeyTemplate(
 
 /**
  * Return the platform-arch string matching goreleaser naming:
- * e.g. Linux_x86_64, Darwin_arm64, Windows_x86_64
+ * e.g. linux_amd64, darwin_arm64, windows_amd64
  */
 function getTarget(): string {
   const osName = getPlatformName()
@@ -709,11 +714,11 @@ function getTarget(): string {
 function getPlatformName(): string {
   switch (process.platform) {
     case 'linux':
-      return 'Linux'
+      return 'linux'
     case 'darwin':
-      return 'Darwin'
+      return 'darwin'
     case 'win32':
-      return 'Windows'
+      return 'windows'
     default:
       throw new Error(`Unsupported platform: ${process.platform}`)
   }
@@ -722,13 +727,13 @@ function getPlatformName(): string {
 function getArchName(): string {
   switch (process.arch) {
     case 'x64':
-      return 'x86_64'
+      return 'amd64'
     case 'ia32':
-      return 'i386'
+      return '386'
     case 'arm64':
       return 'arm64'
     case 'arm':
-      return 'armv6'
+      return 'armv7'
     default:
       throw new Error(`Unsupported arch: ${process.arch}`)
   }

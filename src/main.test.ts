@@ -498,7 +498,12 @@ describe('main.ts', () => {
 
         expect(exec.exec).toHaveBeenCalledWith(
           'curl',
-          expect.arrayContaining(['-fsSL'])
+          expect.arrayContaining([
+            '-fsSL',
+            expect.stringContaining(
+              'https://github.com/snowdreamtech/UniGo/releases/download/v1.5.0/unigo_1.5.0_linux_amd64.tar.gz'
+            )
+          ])
         )
         expect(exec.exec).toHaveBeenCalledWith(
           'tar',
@@ -520,6 +525,15 @@ describe('main.ts', () => {
 
         await run()
 
+        expect(exec.exec).toHaveBeenCalledWith(
+          'curl',
+          expect.arrayContaining([
+            '-fsSL',
+            expect.stringContaining(
+              'https://github.com/snowdreamtech/UniGo/releases/download/v1.5.0/unigo_1.5.0_windows_amd64.zip'
+            )
+          ])
+        )
         expect(exec.exec).toHaveBeenCalledWith(
           'unzip',
           expect.arrayContaining(['-o'])
@@ -550,7 +564,9 @@ describe('main.ts', () => {
           curlCall[1].some(
             arg =>
               typeof arg === 'string' &&
-              arg.includes('https://mirror.example.com/https://github.com')
+              arg.includes(
+                'https://mirror.example.com/https://github.com/snowdreamtech/UniGo/releases/download/v1.5.0/unigo_1.5.0_linux_arm64.tar.gz'
+              )
           )
         ).toBe(true)
       })
