@@ -475,8 +475,29 @@ async function findFile(
 
 // ─── go Installation ──────────────────────────────────────────────────────────
 
+async function installViaGoSource(version: string): Promise<boolean> {
+  const cloneDir = path.join(os.tmpdir(), `unigo-src-${Date.now()}`)
+  try {
+    const cloneArgs = ['clone', '--depth', '1']
+    if (version && version !== 'latest') {
+      cloneArgs.push('--branch', `v${version}`)
+    }
+    cloneArgs.push('https://github.com/snowdreamtech/UniGo.git', cloneDir)
+    const cloneCode = await exec.exec('git', cloneArgs)
+    if (cloneCode !== 0) return false
+
+    const installCode = await exec.exec('go', ['install', '.'], {
+      cwd: cloneDir
+    })
+    return installCode === 0
+  } finally {
+    await fs.promises.rm(cloneDir, { recursive: true, force: true })
+  }
+}
+
 /**
  * Install unigo via `go install`.
+ * Falls back to shallow-cloning the GitHub repository tag when module proxy/sumdb fails.
  * Requires go to be available in PATH.
  */
 async function installViaGo(version: string): Promise<boolean> {
@@ -486,8 +507,21 @@ async function installViaGo(version: string): Promise<boolean> {
       version && version !== 'latest'
         ? `${GO_MODULE}@v${version}`
         : `${GO_MODULE}@latest`
-    const code = await exec.exec('go', ['install', pkg])
-    if (code !== 0) return false
+
+    let installed = false
+    try {
+      const code = await exec.exec('go', ['install', pkg])
+      installed = code === 0
+    } catch (err) {
+      core.warning(
+        `Direct go install failed (${errorMessage(err)}), falling back to source build`
+      )
+    }
+
+    if (!installed) {
+      installed = await installViaGoSource(version)
+      if (!installed) return false
+    }
 
     // go installs to $GOPATH/bin or $HOME/go/bin
     const goPathBin = process.env.GOPATH

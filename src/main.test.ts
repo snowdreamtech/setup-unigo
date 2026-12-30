@@ -472,6 +472,43 @@ describe('main.ts', () => {
           path.join('/home/user', 'go', 'bin')
         )
       })
+
+      it('should fallback to git source build when direct go install fails', async () => {
+        process.env.GOPATH = '/fake/gopath'
+        ;(exec.exec as Mock).mockImplementation(async (cmd, args) => {
+          if (
+            cmd === 'go' &&
+            args.includes('github.com/snowdreamtech/unigo@v1.2.3')
+          ) {
+            return 1
+          }
+          return 0
+        })
+        ;(exec.getExecOutput as Mock).mockResolvedValue({
+          stdout: '1.2.3',
+          exitCode: 0
+        })
+
+        await run()
+
+        expect(exec.exec).toHaveBeenCalledWith(
+          'git',
+          expect.arrayContaining([
+            'clone',
+            '--depth',
+            '1',
+            '--branch',
+            'v1.2.3',
+            'https://github.com/snowdreamtech/UniGo.git'
+          ])
+        )
+        expect(exec.exec).toHaveBeenCalledWith('go', ['install', '.'], {
+          cwd: expect.stringContaining('unigo-src-')
+        })
+        expect(core.addPath).toHaveBeenCalledWith(
+          path.join('/fake/gopath', 'bin')
+        )
+      })
     })
 
     describe('release', () => {
@@ -540,6 +577,31 @@ describe('main.ts', () => {
         )
         expect(fs.promises.copyFile).toHaveBeenCalled()
         expect(exec.exec).not.toHaveBeenCalledWith('chmod', expect.anything())
+      })
+
+      it('should fallback to powershell Expand-Archive when tar fails for windows zip', async () => {
+        Object.defineProperty(process, 'platform', { value: 'win32' })
+        Object.defineProperty(process, 'arch', { value: 'x64' })
+        ;(exec.exec as Mock).mockImplementation(async (cmd, args) => {
+          if (cmd === 'tar' && args.includes('-xf')) {
+            throw new Error('tar failed')
+          }
+          return 0
+        })
+        ;(fs.promises.readdir as Mock).mockResolvedValue([
+          { name: 'unigo.exe', isDirectory: () => false }
+        ])
+
+        await run()
+
+        expect(exec.exec).toHaveBeenCalledWith(
+          'powershell',
+          expect.arrayContaining([
+            '-NoProfile',
+            '-Command',
+            expect.stringContaining('Expand-Archive -Path')
+          ])
+        )
       })
 
       it('should use github_proxy if provided', async () => {
