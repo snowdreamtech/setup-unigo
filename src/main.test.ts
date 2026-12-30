@@ -8,7 +8,13 @@ import * as cache from '@actions/cache'
 import * as fs from 'fs'
 import * as os from 'os'
 import * as path from 'path'
-import { run, saveUnigoCache } from './main.js'
+import {
+  hashConfigFiles,
+  processCacheKeyTemplate,
+  renderCacheKeyTemplate,
+  run,
+  saveUnigoCache
+} from './main.js'
 import './post.js'
 
 // Mock dependencies
@@ -712,6 +718,65 @@ describe('main.ts', () => {
 
       Object.defineProperty(process, 'arch', { value: 'arm' })
       await expect(run()).resolves.toBeUndefined()
+    })
+  })
+
+  describe('Cache Key & Config Hashing', () => {
+    it('renders simple variables, nested env vars, and conditionals', () => {
+      const rendered = renderCacheKeyTemplate(
+        '{{cache_key_prefix}}-{{platform}}{{#if version}}-{{version}}{{/if}}-{{#if file_hash}}{{file_hash}}{{else}}no-config{{/if}}-{{env.MY_VAR}}',
+        {
+          cache_key_prefix: 'setup-unigo-v1',
+          platform: 'linux-x64',
+          version: '0.2.0',
+          file_hash: '',
+          env: { MY_VAR: 'prod' }
+        }
+      )
+      expect(rendered).toBe('setup-unigo-v1-linux-x64-0.2.0-no-config-prod')
+    })
+
+    it('computes default and custom cache keys via processCacheKeyTemplate', async () => {
+      ;(core.getInput as Mock).mockImplementation(input =>
+        input === 'cache_key_prefix' ? 'custom-prefix' : ''
+      )
+      Object.defineProperty(process, 'platform', { value: 'linux' })
+      Object.defineProperty(process, 'arch', { value: 'x64' })
+
+      const key = await processCacheKeyTemplate('{{default}}-extra', '1.2.3')
+      expect(key).toMatch(
+        /^custom-prefix-linux-x64-.*-1\.2\.3-no-config-extra$/
+      )
+    })
+
+    it('hashes matching config files deterministically and ignores missing dirs', () => {
+      expect(hashConfigFiles('/non-existent-dir-xyz')).toBe('')
+
+      const dirent = (name: string, isFile: boolean): fs.Dirent =>
+        ({
+          name,
+          isFile: () => isFile,
+          isDirectory: () => !isFile
+        }) as unknown as fs.Dirent
+
+      vi.spyOn(fs, 'readdirSync').mockImplementation((dir => {
+        if (String(dir) === '/fake-repo') {
+          return [
+            dirent('node_modules', false),
+            dirent('.unigo.toml', true),
+            dirent('README.md', true)
+          ] as unknown as ReturnType<typeof fs.readdirSync>
+        }
+        return [] as unknown as ReturnType<typeof fs.readdirSync>
+      }) as typeof fs.readdirSync)
+      vi.spyOn(fs, 'readFileSync').mockReturnValue(
+        Buffer.from('version = "1.0.0"')
+      )
+
+      const h1 = hashConfigFiles('/fake-repo')
+      const h2 = hashConfigFiles('/fake-repo')
+      expect(h1).toHaveLength(64)
+      expect(h1).toBe(h2)
     })
   })
 })

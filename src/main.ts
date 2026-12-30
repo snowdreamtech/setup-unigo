@@ -611,7 +611,7 @@ function collectConfigFiles(dir: string, out: string[]): void {
   }
 }
 
-function hashConfigFiles(rootDir: string): string {
+export function hashConfigFiles(rootDir: string): string {
   const files: string[] = []
   collectConfigFiles(rootDir, files)
   if (files.length === 0) return ''
@@ -645,7 +645,7 @@ function lookupTemplateValue(
   return typeof cur === 'string' || typeof cur === 'number' ? String(cur) : ''
 }
 
-function renderCacheKeyTemplate(
+export function renderCacheKeyTemplate(
   template: string,
   data: Record<string, unknown>
 ): string {
@@ -660,7 +660,7 @@ function renderCacheKeyTemplate(
   )
 }
 
-async function processCacheKeyTemplate(
+export async function processCacheKeyTemplate(
   template: string,
   version: string
 ): Promise<string> {
