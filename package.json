@@ -46,7 +46,7 @@
     "@actions/exec": "3.0.0",
     "@actions/glob": "0.7.0",
     "@actions/io": "3.0.2",
-    "handlebars": "4.7.9"
+    "handlebars": "4.7.10"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
@@ -65,7 +65,7 @@
     "prettier": "3.9.4",
     "typescript": "6.0.3",
     "typescript-eslint": "8.62.1",
-    "vitest": "4.1.11"
+    "vitest": "5.1.2"
   },
   "lint-staged": {
     "*.{ts,js}": [
