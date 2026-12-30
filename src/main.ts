@@ -2,21 +2,20 @@ import * as core from '@actions/core'
 import * as exec from '@actions/exec'
 import * as io from '@actions/io'
 import * as cache from '@actions/cache'
-import * as glob from '@actions/glob'
+import * as crypto from 'crypto'
 import * as fs from 'fs'
 import * as os from 'os'
 import * as path from 'path'
-import * as Handlebars from 'handlebars'
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 
-const UNIGO_CONFIG_FILE_PATTERNS = [
-  '**/.unigo.toml',
-  '**/unigo.toml',
-  '**/unigo.lock',
-  '**/.unigo.lock',
-  '**/.tool-versions'
-]
+const UNIGO_CONFIG_FILENAMES = new Set([
+  '.unigo.toml',
+  'unigo.toml',
+  'unigo.lock',
+  '.unigo.lock',
+  '.tool-versions'
+])
 
 const DEFAULT_CACHE_KEY_TEMPLATE =
   '{{cache_key_prefix}}-{{platform}}' +
@@ -594,6 +593,73 @@ export { saveUnigoCache, getCachePaths }
 
 // ─── Cache Key Template ───────────────────────────────────────────────────────
 
+function collectConfigFiles(dir: string, out: string[]): void {
+  let entries: fs.Dirent[]
+  try {
+    entries = fs.readdirSync(dir, { withFileTypes: true })
+  } catch {
+    return
+  }
+  for (const entry of entries) {
+    if (entry.name === 'node_modules' || entry.name === '.git') continue
+    const fullPath = path.join(dir, entry.name)
+    if (entry.isDirectory()) {
+      collectConfigFiles(fullPath, out)
+    } else if (entry.isFile() && UNIGO_CONFIG_FILENAMES.has(entry.name)) {
+      out.push(fullPath)
+    }
+  }
+}
+
+function hashConfigFiles(rootDir: string): string {
+  const files: string[] = []
+  collectConfigFiles(rootDir, files)
+  if (files.length === 0) return ''
+  files.sort()
+  const hasher = crypto.createHash('sha256')
+  for (const file of files) {
+    try {
+      const fileHash = crypto
+        .createHash('sha256')
+        .update(fs.readFileSync(file))
+        .digest('hex')
+      hasher.update(fileHash)
+    } catch {
+      // Ignore unreadable files
+    }
+  }
+  return hasher.digest('hex')
+}
+
+function lookupTemplateValue(
+  data: Record<string, unknown>,
+  keyPath: string
+): string {
+  const parts = keyPath.split('.')
+  let cur: unknown = data
+  for (const part of parts) {
+    if (cur == null || typeof cur !== 'object') return ''
+    cur = (cur as Record<string, unknown>)[part]
+  }
+  if (cur == null) return ''
+  return typeof cur === 'string' || typeof cur === 'number' ? String(cur) : ''
+}
+
+function renderCacheKeyTemplate(
+  template: string,
+  data: Record<string, unknown>
+): string {
+  const withConditionals = template.replace(
+    /\{\{#if\s+([a-zA-Z0-9_.]+)\}\}([\s\S]*?)(?:\{\{else\}\}([\s\S]*?))?\{\{\/if\}\}/g,
+    (_match, keyPath: string, truthyBranch: string, falsyBranch = '') =>
+      lookupTemplateValue(data, keyPath) ? truthyBranch : falsyBranch
+  )
+  return withConditionals.replace(
+    /\{\{\s*([a-zA-Z0-9_.]+)\s*\}\}/g,
+    (_match, keyPath: string) => lookupTemplateValue(data, keyPath)
+  )
+}
+
 async function processCacheKeyTemplate(
   template: string,
   version: string
@@ -603,9 +669,9 @@ async function processCacheKeyTemplate(
   const platform = `${getPlatformArch()}-${getRunnerImageId()}`
 
   // Hash unigo config files
-  const fileHash = await glob.hashFiles(UNIGO_CONFIG_FILE_PATTERNS.join('\n'))
+  const fileHash = hashConfigFiles(process.cwd())
 
-  const baseData = {
+  const baseData: Record<string, unknown> = {
     version,
     cache_key_prefix: cacheKeyPrefix,
     platform,
@@ -613,16 +679,19 @@ async function processCacheKeyTemplate(
     unigo_env: unigoEnv
   }
 
-  // Compute default key first
-  const defaultKey = Handlebars.compile(DEFAULT_CACHE_KEY_TEMPLATE)(baseData)
+  const defaultKeyParts = [cacheKeyPrefix, platform]
+  if (version) defaultKeyParts.push(version)
+  if (unigoEnv) defaultKeyParts.push(unigoEnv)
+  defaultKeyParts.push(fileHash || 'no-config')
+  const defaultKey = defaultKeyParts.join('-')
 
-  const templateData = {
+  const templateData: Record<string, unknown> = {
     ...baseData,
     default: defaultKey,
     env: process.env
   }
 
-  return Handlebars.compile(template)(templateData)
+  return renderCacheKeyTemplate(template, templateData)
 }
 
 // ─── Platform Helpers ─────────────────────────────────────────────────────────

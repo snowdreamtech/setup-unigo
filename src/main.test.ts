@@ -5,7 +5,6 @@ import * as core from '@actions/core'
 import * as exec from '@actions/exec'
 import * as io from '@actions/io'
 import * as cache from '@actions/cache'
-import * as glob from '@actions/glob'
 import * as fs from 'fs'
 import * as os from 'os'
 import * as path from 'path'
@@ -17,7 +16,6 @@ vi.mock('@actions/core')
 vi.mock('@actions/exec')
 vi.mock('@actions/io')
 vi.mock('@actions/cache')
-vi.mock('@actions/glob')
 vi.mock('fs', async importOriginal => {
   const actual = await importOriginal()
   return {
@@ -106,7 +104,6 @@ describe('main.ts', () => {
     ;(os.homedir as Mock).mockReturnValue('/home/user')
     ;(os.tmpdir as Mock).mockReturnValue('/tmp')
     ;(fs.existsSync as Mock).mockReturnValue(true)
-    ;(glob.hashFiles as Mock).mockResolvedValue('fakehash')
   })
 
   afterAll(() => {

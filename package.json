@@ -44,13 +44,10 @@
     "@actions/cache": "6.3.0",
     "@actions/core": "3.0.1",
     "@actions/exec": "3.0.0",
-    "@actions/glob": "0.7.0",
-    "@actions/io": "3.0.2",
-    "handlebars": "4.7.10"
+    "@actions/io": "3.0.2"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
-    "@types/handlebars": "4.1.0",
     "@types/node": "26.6.12",
     "@typescript-eslint/eslint-plugin": "8.62.1",
     "@typescript-eslint/parser": "8.62.1",
@@ -75,8 +72,5 @@
     "*.{md,yml,json}": [
       "prettier --write"
     ]
-  },
-  "optionalDependencies": {
-    "@rolldown/binding-darwin-x64": "1.1.5"
   }
 }
