@@ -12,7 +12,7 @@
 - 🔍 **Smart auto-detection** — picks the best install method based on available runtimes
 - 📦 **Multiple install methods** — npm, pip (coming soon), GitHub Release, go install
 - 🌐 **GitHub Proxy support** — for restricted networks or mirrors
-- 💾 **Caching** — Handlebars-based cache key templates for fast repeated runs
+- 💾 **Caching** — Built-in cache key templates (`{{var}}`, `{{#if ...}}`) for fast repeated runs
 - 🖥️ **Cross-platform** — Linux, macOS, Windows
 
 ---
@@ -142,7 +142,7 @@ go install github.com/snowdreamtech/unigo@v<version>
 
 ## Cache Key Template Variables
 
-When using a custom `cache_key`, the following [Handlebars](https://handlebarsjs.com/) variables are available:
+When using a custom `cache_key`, the following template variables (along with `{{#if var}}...{{else}}...{{/if}}` conditionals) are available:
 
 | Variable               | Description                                                |
 | ---------------------- | ---------------------------------------------------------- |

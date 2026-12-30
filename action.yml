@@ -61,7 +61,7 @@ inputs:
     required: false
     default: ''
     description: |
-      Override the complete cache key. Supports Handlebars template variables:
+      Override the complete cache key. Supports built-in template variables and conditionals (`{{#if ...}}`):
         {{version}}           - The unigo version
         {{cache_key_prefix}}  - The cache key prefix
         {{platform}}          - Platform string (e.g. "linux-x64-ubuntu24")
