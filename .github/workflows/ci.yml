@@ -1,0 +1,220 @@
+name: Continuous Integration
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - main
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+permissions:
+  contents: read
+
+jobs:
+  # ── TypeScript build & lint ─────────────────────────────────────────────────
+  test-typescript:
+    name: TypeScript Build & Lint
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        id: checkout
+        uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0 # v6.0.3
+
+      - name: Setup Node.js
+        id: setup-node
+        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+
+      - name: Install Dependencies
+        id: npm-ci
+        run: npm ci
+
+      - name: Check Format
+        id: npm-format-check
+        run: npm run format:check
+
+      - name: Lint
+        id: npm-lint
+        run: npm run lint
+
+      - name: Test
+        id: npm-test
+        run: npm run test
+
+      - name: Build (package)
+        id: npm-package
+        run: npm run package
+
+      - name: Upload dist/ artifact
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: dist
+          path: dist/
+
+  # ── Integration test matrix ─────────────────────────────────────────────────
+  test-action:
+    name: Integration Test (${{ matrix.os }} / ${{ matrix.method }})
+    runs-on: ${{ matrix.runner }}
+    needs: test-typescript
+
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-self-hosted, windows-2022]
+        method: [auto, npm, release]
+        include:
+          - os: ubuntu-latest
+            runner: ubuntu-latest
+          - os: macos-self-hosted
+            runner: [self-hosted, macOS]
+          - os: windows-2022
+            runner: windows-2022
+
+    steps:
+      - name: Checkout
+        id: checkout
+        uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0 # v6.0.3
+
+      - name: Setup Node.js (for npm method)
+        if: matrix.method == 'npm' || matrix.method == 'auto'
+        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        with:
+          node-version: '20'
+
+      - name: Download dist/ artifact
+        uses: actions/download-artifact@v7
+        with:
+          name: dist
+          path: dist
+
+      - name: Test Local Action
+        id: setup-unigo
+        uses: ./
+        with:
+          install_method: ${{ matrix.method }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          cache: 'true'
+
+      - name: Print Outputs
+        id: print-outputs
+        shell: bash
+        run: |
+          echo "cache-hit     = ${{ steps.setup-unigo.outputs.cache-hit }}"
+          echo "unigo-version = ${{ steps.setup-unigo.outputs.unigo-version }}"
+          echo "install-method = ${{ steps.setup-unigo.outputs.install-method }}"
+
+      - name: Verify unigo in PATH
+        shell: bash
+        run: unigo version
+
+  # ── go install method test ──────────────────────────────────────────────────
+  test-action-go:
+    name: Integration Test (${{ matrix.os }} / go)
+    runs-on: ${{ matrix.runner }}
+    needs: test-typescript
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            runner: ubuntu-latest
+          - os: macos-self-hosted
+            runner: [self-hosted, macOS]
+          - os: windows-2022
+            runner: windows-2022
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0 # v6.0.3
+
+      - name: Setup Go
+        uses: actions/setup-go@4a3601121dd01d1626a1e23e37211e3254c1c06c # v6.4.0
+        with:
+          go-version: 'stable'
+          cache: false
+
+      - name: Download dist/ artifact
+        uses: actions/download-artifact@v7
+        with:
+          name: dist
+          path: dist
+
+      - name: Test Local Action (go method)
+        id: setup-unigo
+        uses: ./
+        with:
+          install_method: go
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Verify unigo in PATH
+        shell: bash
+        run: unigo version
+
+  # ── pip install method test ──────────────────────────────────────────────────
+  test-action-pip:
+    name: Integration Test (${{ matrix.os }} / pip)
+    runs-on: ${{ matrix.runner }}
+    needs: test-typescript
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            runner: ubuntu-latest
+          - os: macos-self-hosted
+            runner: [self-hosted, macOS]
+          - os: windows-2022
+            runner: windows-2022
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0 # v6.0.3
+
+      - name: Setup Python
+        uses: actions/setup-python@0b93645e9fea7318ecaed2b359559ac225c90a2b # v5.3.0
+        with:
+          python-version: '3.12'
+
+      - name: Download dist/ artifact
+        uses: actions/download-artifact@v7
+        with:
+          name: dist
+          path: dist
+
+      - name: Test Local Action (pip method)
+        id: setup-unigo
+        uses: ./
+        with:
+          install_method: pip
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Verify unigo in PATH
+        shell: bash
+        run: unigo version
+  #
+  # ── Release Orchestration ───────────────────────────────────────────────────
+  release-please:
+    name: '🚀 Release Orchestration'
+    needs: [test-action, test-action-go, test-action-pip]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: '📝 Orchestrate Release Lifecycle (Release Please)'
+        id: release
+        uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
+        with:
+          token: ${{ secrets.WORKFLOW_SECRET || secrets.GITHUB_TOKEN }}
+          release-type: node
+          target-branch: ${{ github.ref_name }}
