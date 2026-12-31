@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.0.0 (2026-12-31)
+
+
+### Features
+
+* initialize setup-unigo without committed dist or speckit files ([8beade3](https://github.com/snowdreamtech/setup-unigo/commit/8beade35daf4a87a86b565fbd7ca315b028de9cb))
+
+
+### Bug Fixes
+
+* **go:** fallback to git source build when go install fails ([313deb8](https://github.com/snowdreamtech/setup-unigo/commit/313deb87874f78b3f44968de2a133f2a983b2c20))
+* **release:** align asset naming with goreleaser template ([12d4d0a](https://github.com/snowdreamtech/setup-unigo/commit/12d4d0a4fa9d6ee5205bd8a84d66e0341f51ae36))
+* **release:** use tar/powershell for zip extraction and add typecheck ([5fde88a](https://github.com/snowdreamtech/setup-unigo/commit/5fde88a508399a1dda27a63d942239fd34240e12))
+
 ## [0.2.0](https://github.com/snowdreamtech/setup-unigo/compare/v0.1.0...v0.2.0) (2026-08-05)
 
 
