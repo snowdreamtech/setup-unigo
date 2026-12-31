@@ -1,7 +1,7 @@
 # setup-unigo
 
 [![CI](https://github.com/snowdreamtech/setup-unigo/actions/workflows/ci.yml/badge.svg)](https://github.com/snowdreamtech/setup-unigo/actions/workflows/ci.yml)
-[![Check dist/](https://github.com/snowdreamtech/setup-unigo/actions/workflows/check-dist.yml/badge.svg)](https://github.com/snowdreamtech/setup-unigo/actions/workflows/check-dist.yml)
+[![Publish dist/](https://github.com/snowdreamtech/setup-unigo/actions/workflows/release-dist.yml/badge.svg)](https://github.com/snowdreamtech/setup-unigo/actions/workflows/release-dist.yml)
 
 > GitHub Action to install and configure [UniGo](https://github.com/snowdreamtech/UniGo) — the Uni Runtime and Tools Manager.
 
@@ -23,14 +23,14 @@
 
 ```yaml
 steps:
-  - uses: snowdreamtech/setup-unigo@v0
+  - uses: snowdreamtech/setup-unigo@v1
 ```
 
 ### Specify version
 
 ```yaml
 steps:
-  - uses: snowdreamtech/setup-unigo@v0
+  - uses: snowdreamtech/setup-unigo@v1
     with:
       unigo-version: '0.25.7'
 ```
@@ -39,7 +39,7 @@ steps:
 
 ```yaml
 steps:
-  - uses: snowdreamtech/setup-unigo@v0
+  - uses: snowdreamtech/setup-unigo@v1
     with:
       install_method: npm # npm | pip | release | go | auto
 ```
@@ -48,7 +48,7 @@ steps:
 
 ```yaml
 steps:
-  - uses: snowdreamtech/setup-unigo@v0
+  - uses: snowdreamtech/setup-unigo@v1
     with:
       install_method: release
       github_proxy: 'https://ghproxy.com/'
@@ -59,7 +59,7 @@ steps:
 
 ```yaml
 steps:
-  - uses: snowdreamtech/setup-unigo@v0
+  - uses: snowdreamtech/setup-unigo@v1
     with:
       unigo-version: '0.25.7'
       cache: true
@@ -70,7 +70,7 @@ steps:
 
 ```yaml
 steps:
-  - uses: snowdreamtech/setup-unigo@v0
+  - uses: snowdreamtech/setup-unigo@v1
     with:
       cache_key: '{{cache_key_prefix}}-{{platform}}-{{version}}'
 ```
